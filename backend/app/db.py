@@ -14,9 +14,17 @@ def connect() -> sqlite3.Connection:
 
 
 @contextmanager
-def db():
+def db(immediate: bool = False):
+    """Open a SQLite session.
+
+    ``immediate=True`` takes the write lock before reading, so validate-then-write
+    sequences (mode changes, slew/step runs) cannot interleave with each other.
+    A failure anywhere inside the block rolls the whole thing back.
+    """
     conn = connect()
     try:
+        if immediate:
+            conn.execute("BEGIN IMMEDIATE")
         yield conn
         conn.commit()
     except Exception:
@@ -55,6 +63,9 @@ def init_schema(conn: sqlite3.Connection) -> None:
           opened_at TEXT NOT NULL,
           closed_at TEXT,
           detail TEXT,
+          origin_mode TEXT,
+          mode_changed_at TEXT,
+          progress_policy TEXT,
           FOREIGN KEY(device_id) REFERENCES devices(id),
           FOREIGN KEY(source_id) REFERENCES sources(id)
         );
@@ -109,7 +120,38 @@ def init_schema(conn: sqlite3.Connection) -> None:
           default_mode TEXT NOT NULL DEFAULT '缓变',
           step_threshold_ms INTEGER NOT NULL DEFAULT 5000,
           slew_rate_ppm INTEGER NOT NULL DEFAULT 200,
-          stamp_follow TEXT NOT NULL DEFAULT '跟新钟'
+          stamp_follow TEXT NOT NULL DEFAULT '跟新钟',
+          mode_change_policy TEXT NOT NULL DEFAULT '作废进度'
+        );
+        CREATE TABLE IF NOT EXISTS mode_change_audits (
+          id INTEGER PRIMARY KEY,
+          ticket_id INTEGER NOT NULL,
+          old_mode TEXT NOT NULL,
+          new_mode TEXT NOT NULL,
+          policy TEXT NOT NULL,
+          status_before TEXT NOT NULL,
+          status_after TEXT NOT NULL,
+          local_before_ms INTEGER NOT NULL,
+          local_after_ms INTEGER NOT NULL,
+          remaining_before_ms INTEGER,
+          remaining_after_ms INTEGER,
+          progress_outcome TEXT NOT NULL,
+          active_track_before TEXT,
+          active_track_after TEXT,
+          at TEXT NOT NULL,
+          note TEXT,
+          FOREIGN KEY(ticket_id) REFERENCES sync_tickets(id)
         );
         """
     )
+    # 旧库升级：补列（新库在建表语句里已经带上，这里只对历史库生效）
+    _ensure_column(conn, "sync_tickets", "origin_mode", "TEXT")
+    _ensure_column(conn, "sync_tickets", "mode_changed_at", "TEXT")
+    _ensure_column(conn, "sync_tickets", "progress_policy", "TEXT")
+    _ensure_column(conn, "clock_rules", "mode_change_policy", "TEXT NOT NULL DEFAULT '作废进度'")
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
+    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")

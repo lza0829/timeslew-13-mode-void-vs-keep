@@ -19,7 +19,7 @@ def list_slews():
 
 @router.post("/拧表/{ticket_id}")
 def run_slew(ticket_id: int, body: SlewTick):
-    with db() as conn:
+    with db(immediate=True) as conn:
         t = conn.execute("SELECT * FROM sync_tickets WHERE id=?", (ticket_id,)).fetchone()
         if not t:
             raise HTTPException(404, "校时单不存在")

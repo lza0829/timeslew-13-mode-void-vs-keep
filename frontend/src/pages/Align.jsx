@@ -43,6 +43,7 @@ export default function Align() {
   const tickets = data.校时单 || [];
   const stamps = data.写戳 || [];
   const drifts = data.漂移 || [];
+  const audits = data.改模审计 || [];
 
   return (
     <div>
@@ -157,7 +158,13 @@ export default function Align() {
                 {tickets.slice(0, 8).map((t) => (
                   <tr key={t.id}>
                     <td className="mono">#{t.id} · 设备{t.device_id}</td>
-                    <td>{t.mode}</td>
+                    <td>
+                      {t.origin_mode && t.origin_mode !== t.mode ? (
+                        <span className="badge warn">{t.origin_mode}→{t.mode}</span>
+                      ) : (
+                        t.mode
+                      )}
+                    </td>
                     <td className="mono">{t.target_ms}</td>
                     <td>
                       <span className={t.status === "在途" ? "badge busy" : t.status === "已收口" ? "badge ok" : "badge"}>
@@ -220,6 +227,55 @@ export default function Align() {
                 </table>
               )}
             </>
+          )}
+        </div>
+
+        <div className="card">
+          <h2>改模审计 · 进度去留 / 现役轨</h2>
+          {audits.length === 0 ? (
+            <div className="empty">暂无改模审计</div>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>单</th>
+                  <th>模式</th>
+                  <th>口径</th>
+                  <th>进度</th>
+                  <th>现役轨</th>
+                  <th>local 前→后</th>
+                  <th>剩余 前→后</th>
+                </tr>
+              </thead>
+              <tbody>
+                {audits.slice(0, 8).map((a) => (
+                  <tr key={a.id}>
+                    <td className="mono">#{a.ticket_id}</td>
+                    <td>{a.old_mode}→{a.new_mode}</td>
+                    <td>
+                      <span className={a.policy === "作废进度" ? "badge warn" : "badge ok"}>{a.policy}</span>
+                    </td>
+                    <td>
+                      <span className="badge">{a.progress_outcome}</span>
+                    </td>
+                    <td>
+                      {a.active_track_after ? (
+                        <span className="badge busy">{a.active_track_after} 现役</span>
+                      ) : (
+                        <span className="badge">无（单已终结）</span>
+                      )}
+                      <div className="muted" style={{ fontSize: "0.72rem" }}>
+                        前: {a.active_track_before || "无"}
+                      </div>
+                    </td>
+                    <td className="mono">{a.local_before_ms}→{a.local_after_ms}</td>
+                    <td className="mono">
+                      {a.remaining_before_ms == null ? "—" : a.remaining_before_ms}→{a.remaining_after_ms == null ? "已清空" : a.remaining_after_ms}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       </div>

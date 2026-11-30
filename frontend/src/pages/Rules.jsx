@@ -15,9 +15,11 @@ export default function Rules() {
         <div className="mono">步进阈值 {rules.step_threshold_ms} ms</div>
         <div className="mono">拧速 {rules.slew_rate_ppm} ppm</div>
         <div className="mono">写戳跟随 {rules.stamp_follow}</div>
+        <div className="mono">改模进度口径 {rules.mode_change_policy}</div>
         <div className="row">
           <button onClick={() => api("/钟规", { method: "PATCH", body: JSON.stringify({ stamp_follow: rules.stamp_follow === "跟新钟" ? "跟旧钟" : "跟新钟" }) }).then(load).catch((e) => setErr(String(e.message || e)))}>切换写戳跟随</button>
           <button onClick={() => api("/钟规", { method: "PATCH", body: JSON.stringify({ default_mode: rules.default_mode === "缓变" ? "步进" : "缓变" }) }).then(load).catch((e) => setErr(String(e.message || e)))}>切换默认模式</button>
+          <button onClick={() => api("/钟规", { method: "PATCH", body: JSON.stringify({ mode_change_policy: rules.mode_change_policy === "作废进度" ? "保留进度" : "作废进度" }) }).then(load).catch((e) => setErr(String(e.message || e)))}>切换改模口径</button>
         </div>
       </div>
       {err && <div className="err">{err}</div>}

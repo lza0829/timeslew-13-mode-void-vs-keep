@@ -14,7 +14,7 @@ def list_steps():
 
 @router.post("/拨表/{ticket_id}")
 def run_step(ticket_id: int):
-    with db() as conn:
+    with db(immediate=True) as conn:
         t = conn.execute("SELECT * FROM sync_tickets WHERE id=?", (ticket_id,)).fetchone()
         if not t:
             raise HTTPException(404, "校时单不存在")
